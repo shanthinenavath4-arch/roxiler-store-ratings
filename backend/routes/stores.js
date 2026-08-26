@@ -1,7 +1,9 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { PrismaClient } = require("@prisma/client");
 
 const router = express.Router();
+const prisma = new PrismaClient();
 
 const JWT_SECRET = process.env.JWT_SECRET || "roxiler_secret_key";
 
@@ -43,12 +45,6 @@ const authenticate = (req, res, next) => {
 
 router.get("/", async (req, res) => {
   try {
-    const prisma = req.app.locals.prisma;
-
-    if (!prisma) {
-      throw new Error("Prisma client is not available");
-    }
-
     const stores = await prisma.store.findMany({
       include: {
         ratings: {
@@ -113,8 +109,6 @@ router.get("/", async (req, res) => {
 
 router.get("/search", async (req, res) => {
   try {
-    const prisma = req.app.locals.prisma;
-
     const { name, address } = req.query;
 
     const stores = await prisma.store.findMany({
@@ -202,8 +196,6 @@ router.get("/search", async (req, res) => {
 
 router.get("/:id", async (req, res) => {
   try {
-    const prisma = req.app.locals.prisma;
-
     const storeId = Number(req.params.id);
 
     if (!Number.isInteger(storeId)) {
@@ -296,8 +288,6 @@ router.get("/:id", async (req, res) => {
 
 router.post("/", authenticate, async (req, res) => {
   try {
-    const prisma = req.app.locals.prisma;
-
     const { name, email, address, ownerId } = req.body;
 
     if (!name || !name.trim()) {
@@ -389,8 +379,6 @@ router.post("/", authenticate, async (req, res) => {
 
 router.put("/:id", authenticate, async (req, res) => {
   try {
-    const prisma = req.app.locals.prisma;
-
     const storeId = Number(req.params.id);
 
     if (!Number.isInteger(storeId)) {
@@ -494,8 +482,6 @@ router.put("/:id", authenticate, async (req, res) => {
 
 router.delete("/:id", authenticate, async (req, res) => {
   try {
-    const prisma = req.app.locals.prisma;
-
     const storeId = Number(req.params.id);
 
     if (!Number.isInteger(storeId)) {
@@ -552,9 +538,5 @@ router.delete("/:id", authenticate, async (req, res) => {
     });
   }
 });
-
-// ==========================================
-// EXPORT
-// ==========================================
 
 module.exports = router;
