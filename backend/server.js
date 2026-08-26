@@ -11,14 +11,23 @@ const storeRoutes = require("./routes/stores");
 const ratingRoutes = require("./routes/ratings");
 const adminRoutes = require("./routes/admin");
 
-
 const app = express();
 
 // ==========================================
 // MIDDLEWARE
 // ==========================================
 
-app.use(cors());
+// Allow frontend requests from local development
+// and deployed Render frontend.
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
 app.use(express.json());
 
 // ==========================================
@@ -79,7 +88,6 @@ app.use("/api/stores", storeRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/admin", adminRoutes);
 
-
 // ==========================================
 // 404 HANDLER
 // ==========================================
@@ -112,7 +120,7 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 const server = app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
 
 // ==========================================
@@ -122,12 +130,17 @@ const server = app.listen(PORT, () => {
 const shutdown = async () => {
   console.log("Shutting down server...");
 
-  await prisma.$disconnect();
+  try {
+    await prisma.$disconnect();
 
-  server.close(() => {
-    console.log("Server stopped");
-    process.exit(0);
-  });
+    server.close(() => {
+      console.log("Server stopped");
+      process.exit(0);
+    });
+  } catch (error) {
+    console.error("Shutdown error:", error);
+    process.exit(1);
+  }
 };
 
 process.on("SIGINT", shutdown);
