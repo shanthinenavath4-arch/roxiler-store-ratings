@@ -1,11 +1,18 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
-const { PrismaClient } = require("@prisma/client");
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
-const JWT_SECRET = process.env.JWT_SECRET || "roxiler_secret_key";
+const JWT_SECRET =
+  process.env.JWT_SECRET || "roxiler_secret_key";
+
+// ==========================================
+// GET PRISMA FROM SERVER
+// ==========================================
+
+const getPrisma = (req) => {
+  return req.app.locals.prisma;
+};
 
 // ==========================================
 // AUTH MIDDLEWARE
@@ -40,11 +47,43 @@ const authenticate = (req, res, next) => {
 };
 
 // ==========================================
+// FORMAT STORE
+// ==========================================
+
+const formatStore = (store) => {
+  const ratings = store.ratings || [];
+
+  const totalRatings = ratings.length;
+
+  const totalRatingValue = ratings.reduce(
+    (sum, rating) => sum + Number(rating.value),
+    0
+  );
+
+  const averageRating =
+    totalRatings > 0
+      ? totalRatingValue / totalRatings
+      : 0;
+
+  return {
+    id: store.id,
+    name: store.name,
+    email: store.email,
+    address: store.address,
+    averageRating: Number(averageRating.toFixed(1)),
+    totalRatings,
+    createdAt: store.createdAt,
+  };
+};
+
+// ==========================================
 // GET ALL STORES
 // ==========================================
 
 router.get("/", async (req, res) => {
   try {
+    const prisma = getPrisma(req);
+
     const stores = await prisma.store.findMany({
       include: {
         ratings: {
@@ -58,27 +97,7 @@ router.get("/", async (req, res) => {
       },
     });
 
-    const formattedStores = stores.map((store) => {
-      const totalRatings = store.ratings.length;
-
-      const totalRatingValue = store.ratings.reduce(
-        (sum, rating) => sum + Number(rating.value),
-        0
-      );
-
-      const averageRating =
-        totalRatings > 0 ? totalRatingValue / totalRatings : 0;
-
-      return {
-        id: store.id,
-        name: store.name,
-        email: store.email,
-        address: store.address,
-        averageRating: Number(averageRating.toFixed(1)),
-        totalRatings,
-        createdAt: store.createdAt,
-      };
-    });
+    const formattedStores = stores.map(formatStore);
 
     return res.status(200).json({
       success: true,
@@ -91,7 +110,6 @@ router.get("/", async (req, res) => {
     console.error("MESSAGE:", error.message);
     console.error("CODE:", error.code);
     console.error("META:", error.meta);
-    console.error("STACK:", error.stack);
     console.error("=================================");
 
     return res.status(500).json({
@@ -109,6 +127,8 @@ router.get("/", async (req, res) => {
 
 router.get("/search", async (req, res) => {
   try {
+    const prisma = getPrisma(req);
+
     const { name, address } = req.query;
 
     const stores = await prisma.store.findMany({
@@ -145,27 +165,7 @@ router.get("/search", async (req, res) => {
       },
     });
 
-    const formattedStores = stores.map((store) => {
-      const totalRatings = store.ratings.length;
-
-      const totalRatingValue = store.ratings.reduce(
-        (sum, rating) => sum + Number(rating.value),
-        0
-      );
-
-      const averageRating =
-        totalRatings > 0 ? totalRatingValue / totalRatings : 0;
-
-      return {
-        id: store.id,
-        name: store.name,
-        email: store.email,
-        address: store.address,
-        averageRating: Number(averageRating.toFixed(1)),
-        totalRatings,
-        createdAt: store.createdAt,
-      };
-    });
+    const formattedStores = stores.map(formatStore);
 
     return res.status(200).json({
       success: true,
@@ -177,8 +177,6 @@ router.get("/search", async (req, res) => {
     console.error("SEARCH STORES ERROR");
     console.error("MESSAGE:", error.message);
     console.error("CODE:", error.code);
-    console.error("META:", error.meta);
-    console.error("STACK:", error.stack);
     console.error("=================================");
 
     return res.status(500).json({
@@ -196,6 +194,8 @@ router.get("/search", async (req, res) => {
 
 router.get("/:id", async (req, res) => {
   try {
+    const prisma = getPrisma(req);
+
     const storeId = Number(req.params.id);
 
     if (!Number.isInteger(storeId)) {
@@ -248,7 +248,9 @@ router.get("/:id", async (req, res) => {
     );
 
     const averageRating =
-      totalRatings > 0 ? totalRatingValue / totalRatings : 0;
+      totalRatings > 0
+        ? totalRatingValue / totalRatings
+        : 0;
 
     return res.status(200).json({
       success: true,
@@ -265,13 +267,7 @@ router.get("/:id", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("=================================");
-    console.error("GET SINGLE STORE ERROR");
-    console.error("MESSAGE:", error.message);
-    console.error("CODE:", error.code);
-    console.error("META:", error.meta);
-    console.error("STACK:", error.stack);
-    console.error("=================================");
+    console.error("GET SINGLE STORE ERROR:", error);
 
     return res.status(500).json({
       success: false,
@@ -288,6 +284,8 @@ router.get("/:id", async (req, res) => {
 
 router.post("/", authenticate, async (req, res) => {
   try {
+    const prisma = getPrisma(req);
+
     const { name, email, address, ownerId } = req.body;
 
     if (!name || !name.trim()) {
@@ -356,13 +354,7 @@ router.post("/", authenticate, async (req, res) => {
       store,
     });
   } catch (error) {
-    console.error("=================================");
-    console.error("CREATE STORE ERROR");
-    console.error("MESSAGE:", error.message);
-    console.error("CODE:", error.code);
-    console.error("META:", error.meta);
-    console.error("STACK:", error.stack);
-    console.error("=================================");
+    console.error("CREATE STORE ERROR:", error);
 
     return res.status(500).json({
       success: false,
@@ -379,6 +371,8 @@ router.post("/", authenticate, async (req, res) => {
 
 router.put("/:id", authenticate, async (req, res) => {
   try {
+    const prisma = getPrisma(req);
+
     const storeId = Number(req.params.id);
 
     if (!Number.isInteger(storeId)) {
@@ -420,7 +414,10 @@ router.put("/:id", authenticate, async (req, res) => {
       });
     }
 
-    if (address !== undefined && address.trim().length > 400) {
+    if (
+      address !== undefined &&
+      address.trim().length > 400
+    ) {
       return res.status(400).json({
         success: false,
         message: "Address cannot exceed 400 characters",
@@ -434,9 +431,7 @@ router.put("/:id", authenticate, async (req, res) => {
 
       data: {
         ...(name !== undefined
-          ? {
-              name: name.trim(),
-            }
+          ? { name: name.trim() }
           : {}),
 
         ...(email !== undefined
@@ -446,9 +441,7 @@ router.put("/:id", authenticate, async (req, res) => {
           : {}),
 
         ...(address !== undefined
-          ? {
-              address: address.trim(),
-            }
+          ? { address: address.trim() }
           : {}),
       },
     });
@@ -459,13 +452,7 @@ router.put("/:id", authenticate, async (req, res) => {
       store,
     });
   } catch (error) {
-    console.error("=================================");
-    console.error("UPDATE STORE ERROR");
-    console.error("MESSAGE:", error.message);
-    console.error("CODE:", error.code);
-    console.error("META:", error.meta);
-    console.error("STACK:", error.stack);
-    console.error("=================================");
+    console.error("UPDATE STORE ERROR:", error);
 
     return res.status(500).json({
       success: false,
@@ -482,6 +469,8 @@ router.put("/:id", authenticate, async (req, res) => {
 
 router.delete("/:id", authenticate, async (req, res) => {
   try {
+    const prisma = getPrisma(req);
+
     const storeId = Number(req.params.id);
 
     if (!Number.isInteger(storeId)) {
@@ -522,13 +511,7 @@ router.delete("/:id", authenticate, async (req, res) => {
       message: "Store deleted successfully",
     });
   } catch (error) {
-    console.error("=================================");
-    console.error("DELETE STORE ERROR");
-    console.error("MESSAGE:", error.message);
-    console.error("CODE:", error.code);
-    console.error("META:", error.meta);
-    console.error("STACK:", error.stack);
-    console.error("=================================");
+    console.error("DELETE STORE ERROR:", error);
 
     return res.status(500).json({
       success: false,
@@ -538,5 +521,9 @@ router.delete("/:id", authenticate, async (req, res) => {
     });
   }
 });
+
+// ==========================================
+// EXPORT
+// ==========================================
 
 module.exports = router;
